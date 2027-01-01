@@ -27,6 +27,7 @@ const settingsFields = (a?: App) => html`
   ${field('Memory limit', 'memory', a?.memory ?? '512m')}
   ${field('CPU limit', 'cpus', a?.cpus ?? '1')}
   <label class="wide"><input type="checkbox" name="privateNetwork" value="yes" ${a?.privateNetwork && 'checked'}> Let the app connect to your home network and tailnet</label>
+  <label class="wide"><input type="checkbox" name="gpu" value="yes" ${a?.gpu && 'checked'}> Let the app use the graphics device, for example to encode video</label>
   <label class="wide">Environment variables, one KEY=VALUE per line
   <textarea name="env" rows="4" spellcheck="false">
 ${Object.entries(a?.env ?? {}).map(([k, v]) => `${k}=${v}`).join('\n')}</textarea></label>`;

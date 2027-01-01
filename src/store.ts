@@ -15,6 +15,7 @@ export type App = {
   memory: string;
   cpus: string;
   privateNetwork?: boolean; // true: may connect to private and Tailscale addresses
+  gpu?: boolean; // true: may use this machine's graphics device
   env: Record<string, string>;
   stopped: boolean;
   access: Access;
@@ -51,6 +52,7 @@ export function validate(app: App): App {
   check(/^[1-9]\d*[mg]$/.test(app.memory), 'Memory must look like 512m or 2g.');
   check(/^\d+(\.\d+)?$/.test(app.cpus) && Number(app.cpus) > 0, 'CPUs must be a number such as 1 or 0.5.');
   check([undefined, true, false].includes(app.privateNetwork), 'Private network must be allow or block.');
+  check([undefined, true, false].includes(app.gpu), 'Graphics must be allow or block.');
   check(['off', 'tailnet', 'public'].includes(app.access), 'Access must be off, tailnet or public.');
   for (const [key, value] of Object.entries(app.env)) {
     check(/^[A-Za-z_]\w*$/.test(key), `"${key}" is not a valid variable name.`);

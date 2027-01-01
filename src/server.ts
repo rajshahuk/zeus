@@ -40,6 +40,7 @@ function settingsFrom(form: URLSearchParams): apps.Settings {
     branch: text('branch', ''), port: Number(text('port', '0')), dataPath: text('dataPath', '/data'),
     healthPath: text('healthPath', '/'), memory: text('memory', '512m'), cpus: text('cpus', '1'), env,
     privateNetwork: form.get('privateNetwork') === 'yes',
+    gpu: form.get('gpu') === 'yes',
   };
 }
 

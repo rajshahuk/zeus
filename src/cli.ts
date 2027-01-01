@@ -19,14 +19,15 @@ const HELP = `Usage: zeus <command>
   serve                 run the web page on http://127.0.0.1:8600
   install               run the web page as a service and share it on your tailnet
 Settings: --branch B --port P --data-path /data --health-path / --memory 512m --cpus 1 --env KEY=VALUE (repeatable)
-  --private-network <allow|block>   whether the app can connect to your home network and tailnet (default: block)`;
+  --private-network <allow|block>   whether the app can connect to your home network and tailnet (default: block)
+  --gpu <allow|block>   whether the app can use the graphics device (default: block)`;
 
 const str = { type: 'string' } as const;
 async function main() {
   const { values: v, positionals: [command, target, extra] } = parseArgs({
     allowPositionals: true,
     options: {
-      name: str, branch: str, port: str, 'data-path': str, 'health-path': str, memory: str, cpus: str, 'private-network': str,
+      name: str, branch: str, port: str, 'data-path': str, 'health-path': str, memory: str, cpus: str, 'private-network': str, gpu: str,
       env: { type: 'string', multiple: true }, 'delete-data': { type: 'boolean' },
     },
   });
@@ -38,10 +39,12 @@ async function main() {
     }
     const network = v['private-network'];
     if (network !== undefined && network !== 'allow' && network !== 'block') throw new ZeusError('Use --private-network allow or --private-network block.');
+    if (v.gpu !== undefined && v.gpu !== 'allow' && v.gpu !== 'block') throw new ZeusError('Use --gpu allow or --gpu block.');
     const all = {
       branch: v.branch, port: v.port === undefined ? undefined : Number(v.port), dataPath: v['data-path'],
       healthPath: v['health-path'], memory: v.memory, cpus: v.cpus, env,
       privateNetwork: network && network === 'allow',
+      gpu: v.gpu && v.gpu === 'allow',
     };
     return Object.fromEntries(Object.entries(all).filter(([, x]) => x !== undefined));
   };

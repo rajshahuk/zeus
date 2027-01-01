@@ -5,10 +5,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { checkFirewall } from './firewall.ts';
 import { clone } from './git.ts';
 import { appDir, dataDir, getApp, hasApp, listApps, saveApp, validate, withLock, type Access, type App, type Release } from './store.ts';
-import { appContainer, appService, podService, removeUnits, SECRET, shareContainer, shareDir, shareService, systemctl, writeUnits } from './units.ts';
+import { appContainer, checkGpu, appService, podService, removeUnits, SECRET, shareContainer, shareDir, shareService, systemctl, writeUnits } from './units.ts';
 import { CONFIG, HOME, run, writePrivate, ZeusError, type Log } from './util.ts';
 
-export type Settings = Partial<Pick<App, 'branch' | 'port' | 'dataPath' | 'healthPath' | 'memory' | 'cpus' | 'privateNetwork' | 'env'>>;
+export type Settings = Partial<Pick<App, 'branch' | 'port' | 'dataPath' | 'healthPath' | 'memory' | 'cpus' | 'privateNetwork' | 'gpu' | 'env'>>;
 export const deployLog = (name: string) => join(appDir(name), 'deploy.log');
 const podman = (args: string[], o = {}) => run('podman', args, o);
 
@@ -30,7 +30,7 @@ async function pickHostPort(): Promise<number> {
 
 export async function createApp(repo: string, name = nameFromRepo(repo), settings: Settings = {}): Promise<App> {
   const app: App = {
-    name, repo, branch: '', port: 0, hostPort: 0, dataPath: '/data', healthPath: '/', memory: '512m', cpus: '1', privateNetwork: false,
+    name, repo, branch: '', port: 0, hostPort: 0, dataPath: '/data', healthPath: '/', memory: '512m', cpus: '1', privateNetwork: false, gpu: false,
     env: {}, stopped: false, access: 'off', address: '', current: null, previous: null, lastDeploy: null, ...settings,
   };
   validate(app);
@@ -83,6 +83,7 @@ async function healthy(app: App, seconds = 60): Promise<boolean> {
 /** Start `release` and wait until it answers. */
 async function activate(app: App, release: Release): Promise<boolean> {
   if (!app.privateNetwork) checkFirewall();
+  if (app.gpu) checkGpu();
   const podChanged = await writeUnits(app, release);
   await systemctl('reset-failed', appService(app.name), podService(app.name)).catch(() => {});
   if (podChanged) await systemctl('restart', podService(app.name));

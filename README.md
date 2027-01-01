@@ -40,6 +40,19 @@ Zeus deploys web apps from git repos onto this machine. Each app runs in its own
 - Apps can connect to the internet, but not to your home network, your tailnet or this machine. The blocked addresses are worked out each time the app's pod starts, so restart your apps if this machine moves to another network.
 - To lift that for an app that needs it, use `zeus set <app> --private-network allow`. The app can then reach everything this machine can, and looks like you on your tailnet. That is one reason the web page has its own password.
 
+## Using the graphics device
+
+Apps cannot see it unless you allow it, on the web page or with `zeus set <app> --gpu allow`. This passes `/dev/dri/renderD*` into the app and keeps your user's groups. The app's image still needs the matching driver, such as `i965-va-driver` for older Intel chips.
+
+Your user must be in the `render` group, and Zeus only picks that up after a restart:
+
+```
+sudo usermod -aG render $USER
+sudo reboot
+```
+
+Allowing it gives the app a direct line to the graphics driver, and your user's other groups apply to its files. Only do it for apps you trust.
+
 ## Where things are
 
 - `~/.local/share/zeus/apps/<app>/`: settings, data and the last deploy log

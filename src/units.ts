@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { appDir, dataDir, type App, type Release } from './store.ts';
-import { run, UNITS, writePrivate } from './util.ts';
+import { run, UNITS, writePrivate, ZeusError } from './util.ts';
 
 export const podService = (name: string) => `zeus-${name}-pod.service`;
 export const appService = (name: string) => `zeus-${name}-app.service`;
@@ -28,7 +28,22 @@ PublishPort=127.0.0.1:${app.hostPort}:${release.port}
 ${app.privateNetwork ? '' : firewall}${app.stopped ? '' : '\n[Install]\nWantedBy=default.target\n'}`;
 }
 
-export function renderContainer(app: App, release: Release): string {
+/** The graphics devices used for work such as video encoding. Screens (card*) are left out. */
+export const renderNodes = (dir = '/dev/dri') =>
+  existsSync(dir) ? readdirSync(dir).filter((n) => /^renderD\d+$/.test(n)).sort().map((n) => `${dir}/${n}`) : [];
+
+export function checkGpu(nodes = renderNodes()): void {
+  if (!nodes.length) throw new ZeusError('This machine has no graphics device in /dev/dri. Turn the graphics setting off.');
+  for (const node of nodes) {
+    try { accessSync(node, constants.R_OK | constants.W_OK); } catch {
+      throw new ZeusError(`Zeus cannot use ${node}. Run: sudo usermod -aG render $USER, then restart the machine.`);
+    }
+  }
+}
+
+export function renderContainer(app: App, release: Release, nodes = renderNodes()): string {
+  // keep-groups carries your "render" group in, which is what grants use of the device.
+  const gpu = app.gpu ? `${nodes.map((n) => `AddDevice=${n}\n`).join('')}PodmanArgs=--group-add=keep-groups\n` : '';
   // ":U" gives the data folder to whichever user the image runs as.
   return `[Container]
 ContainerName=${appContainer(app.name)}
@@ -39,7 +54,7 @@ EnvironmentFile=${envFile(app.name)}
 Volume=${dataDir(app.name)}:${app.dataPath}:U
 NoNewPrivileges=true
 PodmanArgs=--memory=${app.memory} --cpus=${app.cpus} --pids-limit=1024
-
+${gpu}
 [Service]
 Restart=always
 RestartSec=2

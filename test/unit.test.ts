@@ -12,7 +12,7 @@ const { login, setPassword } = await import('../src/auth.ts');
 const { printable } = await import('../src/util.ts');
 const { hasApp, validate, withLock } = await import('../src/store.ts');
 const { renderFirewall } = await import('../src/firewall.ts');
-const { renderPod } = await import('../src/units.ts');
+const { checkGpu, renderContainer, renderNodes, renderPod } = await import('../src/units.ts');
 const { gitEnv, setToken } = await import('../src/git.ts');
 
 const app = (extra = {}) => ({
@@ -48,6 +48,20 @@ test('apps are kept off private networks unless allowed', () => {
   const rules = renderFirewall(['203.0.113.7/24', '2001:db8::7/64']);
   assert.match(rules, /private4 .*100\.64\.0\.0\/10.*203\.0\.113\.7\/24/);
   assert.match(rules, /private6 .*fc00::\/7.*2001:db8::7\/64/);
+});
+
+test('an app sees the graphics device only when allowed', () => {
+  const release = { image: 'x', commit: 'x', port: 3000, at: '' };
+  const nodes = ['/dev/dri/renderD128'];
+  assert.doesNotMatch(renderContainer(app(), release, nodes), /AddDevice|keep-groups/, 'also for apps saved before this setting existed');
+  assert.match(renderContainer(app({ gpu: true }), release, nodes), /\nAddDevice=\/dev\/dri\/renderD128\nPodmanArgs=--group-add=keep-groups\n/);
+  for (const name of ['card0', 'renderD129', 'renderD128']) writeFileSync(join(dir, name), '');
+  assert.deepEqual(renderNodes(dir), [join(dir, 'renderD128'), join(dir, 'renderD129')]);
+  assert.deepEqual(renderNodes(join(dir, 'missing')), []);
+  assert.throws(() => checkGpu([]), /no graphics device/);
+  assert.throws(() => checkGpu([join(dir, 'missing')]), /render/);
+  checkGpu(renderNodes(dir));
+  assert.throws(() => validate(app({ gpu: 'yes' })), /allow or block/);
 });
 
 test('one client guessing passwords does not lock out another', async () => {
